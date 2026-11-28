@@ -17,8 +17,20 @@ model User {
 
   ownedBoards Board[]       @relation("BoardOwner")
   memberships BoardMember[]
+  refreshTokens RefreshToken[]
 }
 
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
 model Board {
   id        String   @id @default(uuid()) @db.Uuid
   title     String
