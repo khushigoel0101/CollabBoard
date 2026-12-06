@@ -1,8 +1,8 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { AuthForm } from '../components/AuthForm';
+import { AuthBackground } from '../components/AuthBackground';
 import { useBoardStore } from '../store/useBoardStore';
-import { auth } from '../assets';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -15,16 +15,16 @@ export const LoginPage: React.FC = () => {
   }, [user, navigate]);
 
   return (
-    <div
-      className="relative min-h-screen flex items-center justify-center px-4 py-10 overflow-hidden"
-      style={{
-        backgroundImage: `url(${auth})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
-      }}
-    >
-      <div className="absolute inset-0 bg-slate-950/35" />
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-10 overflow-hidden bg-slate-50">
+      <AuthBackground />
+
+      <Link
+        to="/"
+        className="absolute top-6 left-6 z-10 text-sm font-bold tracking-tight text-slate-950 hover:text-slate-700 transition-colors"
+      >
+        CollabBoard
+      </Link>
+
       <div className="relative z-10">
         <AuthForm
           isLogin={true}

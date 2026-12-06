@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { type IList } from '../types/index.js';
 import { Card } from './Card.js';
+import { CardDetailModal } from './CardDetailModel.js';
 import { useBoardStore } from '../store/useBoardStore.js';
 import { Plus, Trash2, X } from 'lucide-react';
 
@@ -10,11 +11,26 @@ interface ColumnProps {
   isDraggingCard: boolean;
 }
 
+/** Reads the dragged card out of a drop event, ignoring anything that isn't a card. */
+const readDraggedCard = (e: React.DragEvent): { cardId: string; fromListId: string } | null => {
+  const rawData = e.dataTransfer.getData('text/plain');
+  if (!rawData) return null;
+
+  try {
+    const { cardId, fromListId } = JSON.parse(rawData);
+    return cardId && fromListId ? { cardId, fromListId } : null;
+  } catch {
+    return null;
+  }
+};
+
 export const Column: React.FC<ColumnProps> = ({ list, boardId, isDraggingCard }) => {
   const [cardTitle, setCardTitle] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isTrashHovered, setIsTrashHovered] = useState(false);
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const openCard = list.cards.find((c) => c._id === openCardId) ?? null;
 
   const moveCardOptimistic = useBoardStore((state) => state.moveCardOptimistic);
   const addCard = useBoardStore((state) => state.addCard);
@@ -27,9 +43,10 @@ export const Column: React.FC<ColumnProps> = ({ list, boardId, isDraggingCard })
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const rawData = e.dataTransfer.getData('text/plain');
-    if (!rawData) return;
-    const { cardId, fromListId } = JSON.parse(rawData);
+    const dragged = readDraggedCard(e);
+    if (!dragged) return;
+
+    const { cardId, fromListId } = dragged;
     if (fromListId !== list._id || list.cards.length > 0) {
       moveCardOptimistic(cardId, fromListId, list._id, list.cards.length);
     }
@@ -50,10 +67,11 @@ export const Column: React.FC<ColumnProps> = ({ list, boardId, isDraggingCard })
     e.preventDefault();
     e.stopPropagation();
     setIsTrashHovered(false);
-    const rawData = e.dataTransfer.getData('text/plain');
-    if (!rawData) return;
-    const { cardId, fromListId } = JSON.parse(rawData);
-    dragDeleteCard(boardId, cardId, fromListId);
+
+    const dragged = readDraggedCard(e);
+    if (!dragged) return;
+
+    dragDeleteCard(boardId, dragged.cardId, dragged.fromListId);
   };
 
   const handleCreateCard = async (e: React.FormEvent) => {
@@ -73,32 +91,32 @@ export const Column: React.FC<ColumnProps> = ({ list, boardId, isDraggingCard })
     <div
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      className="w-72 shrink-0 bg-white border border-slate-200 rounded-md p-4 flex flex-col gap-3 shadow-2xs max-h-[calc(100vh-160px)]"
+      className="w-72 shrink-0 bg-white/60 backdrop-blur-xl border border-white/80 shadow-xl shadow-blue-900/10 rounded-3xl p-4 flex flex-col gap-3 max-h-[calc(100vh-18rem)]"
     >
       {/* COLUMN HEADER */}
-      <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-        <h3 className="font-bold text-xs uppercase tracking-wider font-mono text-slate-900">
+      <div className="flex justify-between items-center px-1 pt-1">
+        <h3 className="font-serif text-lg font-bold text-slate-950 truncate">
           {list.title}
         </h3>
 
-        <div className="flex items-center gap-2">
-          <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-[10px] font-bold font-mono">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="bg-white/80 text-slate-600 px-2.5 py-0.5 rounded-full text-xs font-semibold">
             {list.cards.length}
           </span>
 
           {/* DELETE LIST — confirm inline */}
           {isConfirmingDelete ? (
-            <div className="flex items-center gap-1.5 bg-red-50 border border-red-200 rounded px-2 py-0.5">
-              <span className="text-[10px] font-mono text-red-600 font-bold">Delete?</span>
+            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-full px-3 py-1">
+              <span className="text-xs text-red-600 font-semibold">Delete?</span>
               <button
                 onClick={handleDeleteList}
-                className="text-[10px] font-bold text-red-600 hover:text-red-800 cursor-pointer transition-colors"
+                className="text-xs font-bold text-red-600 hover:text-red-800 cursor-pointer transition-colors"
               >
                 Yes
               </button>
               <button
                 onClick={() => setIsConfirmingDelete(false)}
-                className="text-[10px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer transition-colors"
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer transition-colors"
               >
                 No
               </button>
@@ -107,21 +125,23 @@ export const Column: React.FC<ColumnProps> = ({ list, boardId, isDraggingCard })
             <button
               onClick={() => setIsConfirmingDelete(true)}
               title="Delete list"
-              className="text-slate-300 hover:text-red-500 transition-colors cursor-pointer p-0.5 rounded"
+              aria-label={`Delete list ${list.title}`}
+              className="text-slate-400 hover:text-red-500 hover:bg-white/70 transition-colors cursor-pointer p-1.5 rounded-full"
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           )}
         </div>
       </div>
 
       {/* CARDS LIST SCROLLER */}
-      <div className="flex flex-col gap-2 overflow-y-auto pr-0.5 custom-scrollbar min-h-[10px]">
+      <div className="flex flex-col gap-2.5 overflow-y-auto -mx-1 px-1 py-1 custom-scrollbar min-h-[10px]">
         {list.cards.map((card) => (
           <Card
             key={card._id}
             card={card}
             listId={list._id}
+            onOpen={(c) => setOpenCardId(c._id)}
           />
         ))}
       </div>
@@ -132,53 +152,60 @@ export const Column: React.FC<ColumnProps> = ({ list, boardId, isDraggingCard })
           onDragOver={handleTrashDragOver}
           onDragLeave={handleTrashDragLeave}
           onDrop={handleTrashDrop}
-          className={`
-            flex items-center justify-center gap-2 py-2.5 rounded-md border border-dashed
-            text-xs font-mono font-bold transition-all duration-150 select-none
-            ${isTrashHovered
+          className={`flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-dashed text-sm font-medium transition-all duration-150 select-none ${
+            isTrashHovered
               ? 'bg-red-50 border-red-400 text-red-500'
-              : 'border-slate-200 text-slate-300'
-            }
-          `}
+              : 'border-slate-300 text-slate-500'
+          }`}
         >
-          <Trash2 size={13} className={isTrashHovered ? 'text-red-400' : 'text-slate-300'} />
-          {isTrashHovered ? 'RELEASE TO DELETE' : 'DROP TO TRASH'}
+          <Trash2 size={14} className={isTrashHovered ? 'text-red-500' : 'text-slate-400'} />
+          {isTrashHovered ? 'Release to delete' : 'Drop here to delete'}
         </div>
       )}
 
       {/* INLINE CARD CREATION FOOTER */}
       {isAdding ? (
-        <form onSubmit={handleCreateCard} className="flex flex-col gap-2 pt-2 border-t border-slate-100 mt-auto">
+        <form onSubmit={handleCreateCard} className="flex flex-col gap-2.5 mt-auto">
           <textarea
             autoFocus
             value={cardTitle}
             onChange={(e) => setCardTitle(e.target.value)}
-            placeholder="Task description..."
-            className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs p-2 rounded-md focus:outline-none focus:border-slate-500 focus:bg-white transition-all resize-none h-16 font-sans"
+            placeholder="What needs to be done?"
+            className="w-full bg-white/90 border border-slate-200 text-slate-900 text-sm p-3 rounded-2xl focus:outline-none focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 transition-all resize-none h-20 placeholder:text-slate-400"
           />
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setIsAdding(false)}
-              className="text-slate-500 hover:text-slate-950 font-bold text-xs px-2 py-1 transition-colors cursor-pointer"
+              className="text-slate-600 hover:text-slate-950 font-semibold text-sm px-3 py-2 rounded-full transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="bg-slate-900 hover:bg-slate-950 text-white font-bold text-xs px-3 py-1.5 rounded-md cursor-pointer transition-colors shadow-2xs"
+              className="bg-slate-900 hover:bg-slate-950 text-white font-semibold text-sm px-4 py-2 rounded-full cursor-pointer transition-colors"
             >
-              Add Card
+              Add card
             </button>
           </div>
         </form>
       ) : (
         <button
           onClick={() => setIsAdding(true)}
-          className="w-full mt-1 flex items-center justify-center gap-1.5 border border-dashed border-slate-200 hover:border-slate-400 text-slate-500 hover:text-slate-950 font-bold text-xs py-2 rounded-md transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-950 hover:bg-white/70 font-semibold text-sm py-2.5 rounded-full transition-colors cursor-pointer"
         >
-          <Plus size={13} /> Add Card
+          <Plus size={15} /> Add card
         </button>
+      )}
+
+      {openCard && (
+        <CardDetailModal
+          card={openCard}
+          listId={list._id}
+          listTitle={list.title}
+          boardId={boardId}
+          onClose={() => setOpenCardId(null)}
+        />
       )}
     </div>
   );

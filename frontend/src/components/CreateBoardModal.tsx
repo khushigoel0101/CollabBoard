@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useBoardStore } from '../store/useBoardStore';
 import { Plus, X } from 'lucide-react';
 
@@ -12,89 +13,121 @@ export const CreateBoardModal: React.FC<CreateBoardModalProps> = ({ onSuccess })
   const [isSubmitting, setIsSubmitting] = useState(false);
   const createNewBoard = useBoardStore((state) => state.createNewBoard);
 
+  // Close on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
-    const newBoardId = await createNewBoard(title.trim());
-    setIsSubmitting(false);
 
-    if (newBoardId) {
-      setTitle('');
-      setIsOpen(false);
-      onSuccess(newBoardId); // Automatically redirects the user to the new board route
+    try {
+      const newBoardId = await createNewBoard(title.trim());
+
+      if (newBoardId) {
+        setTitle('');
+        setIsOpen(false);
+        onSuccess(newBoardId); // Redirects the user to the new board route
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
     <>
-      {/* TRIGGER BUTTON MATCHING LANDING / DASHBOARD SCHEME */}
+      {/* TRIGGER BUTTON */}
       <button
         onClick={() => setIsOpen(true)}
-        className="bg-slate-900 hover:bg-slate-950 text-white font-bold text-xs px-4 py-2 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+        className="bg-slate-900 hover:bg-slate-950 text-white font-semibold text-sm px-5 py-2.5 rounded-full transition-colors inline-flex items-center gap-2 cursor-pointer shadow-lg shadow-slate-900/20"
       >
-        <Plus size={14} /> Create New Board
+        <Plus size={16} /> New board
       </button>
 
-      {isOpen && (
-        /* FIXED: Corrected the broken z-index property to fully layer correctly */
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-100">
-          <div className="bg-white border border-slate-200 w-full max-w-md p-6 rounded-xl shadow-2xl relative text-slate-900">
-            
+      {isOpen && createPortal(
+        <div
+          className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4"
+          onClick={() => setIsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-board-title"
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md bg-white/80 backdrop-blur-xl border border-white/80 shadow-2xl shadow-blue-900/20 rounded-3xl p-8 text-slate-900 text-left"
+          >
             {/* CLOSE BUTTON */}
-            <button 
+            <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-950 transition-colors cursor-pointer"
+              className="absolute top-5 right-5 text-slate-400 hover:text-slate-950 transition-colors cursor-pointer"
+              aria-label="Close"
             >
-              <X size={16} />
+              <X size={18} />
             </button>
 
             {/* HEADER TEXT */}
-            <h3 className="text-sm font-bold text-slate-950 uppercase tracking-tight font-sans">Establish New Workspace</h3>
-            <p className="text-xs text-slate-500 mt-0.5 mb-4">
-              This will automatically generate default lists (To Do, In Progress, Done). You can customize the board further once it's created.
+            <h3
+              id="create-board-title"
+              className="font-serif text-2xl font-bold text-slate-950"
+            >
+              Create a new board
+            </h3>
+            <p className="text-sm text-slate-600 mt-1.5 mb-6">
+              Your board starts with three lists: To Do, In Progress, and Done. You can change them any time.
             </p>
 
-            {/* DIRECT ACTION FORM */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider font-mono">
-                  Board Workspace Title
+            {/* FORM */}
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="space-y-2">
+                <label
+                  htmlFor="board-title"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  Board name
                 </label>
                 <input
+                  id="board-title"
                   autoFocus
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Development Sprint Alpha"
-                  className="w-full bg-slate-50 border border-slate-300 text-slate-900 text-xs px-3 py-2.5 rounded-md focus:outline-none focus:border-slate-500 focus:bg-white transition-all placeholder:text-slate-400 font-sans"
+                  placeholder="e.g., Development sprint"
+                  className="w-full bg-white/80 border border-slate-200 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 text-sm px-4 py-3 rounded-xl focus:outline-none transition-all placeholder:text-slate-400"
                 />
               </div>
 
-              {/* ACTION TOGGLES */}
-              <div className="flex gap-2 justify-end pt-2 border-t border-slate-100">
+              <div className="flex gap-2 justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="text-slate-500 hover:text-slate-950 font-bold text-xs px-3 py-2 transition-colors cursor-pointer"
+                  className="text-slate-600 hover:text-slate-950 font-semibold text-sm px-4 py-2.5 rounded-full transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="bg-slate-900 hover:bg-slate-950 disabled:opacity-50 text-white font-bold text-xs px-4 py-2 rounded-md transition-colors cursor-pointer shadow-xs"
+                  className="bg-slate-900 hover:bg-slate-950 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm px-5 py-2.5 rounded-full transition-colors cursor-pointer shadow-lg shadow-slate-900/20"
                 >
-                  {isSubmitting ? 'Creating Workspace...' : 'Initialize Board'}
+                  {isSubmitting ? 'Creating...' : 'Create board'}
                 </button>
               </div>
             </form>
-
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

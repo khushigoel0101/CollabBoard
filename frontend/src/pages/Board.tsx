@@ -1,9 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useBoardStore } from '../store/useBoardStore';
 import { Column } from '../components/Column';
 import { Header } from '../components/Header';
+import { AuthBackground } from '../components/AuthBackground';
 import { Plus, ArrowLeft, Share2, Check, ShieldAlert, RefreshCw, Trash2, Bell } from 'lucide-react';
+
+const glass =
+  'bg-white/60 backdrop-blur-xl border border-white/80 shadow-xl shadow-blue-900/10';
+
+const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="relative min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased">
+    <AuthBackground fixed />
+    <div className="relative z-10 flex flex-col flex-1">
+      <Header wide />
+      {children}
+    </div>
+  </div>
+);
+
+const pillDark =
+  'bg-slate-900 hover:bg-slate-950 text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-colors shadow-lg shadow-slate-900/20';
 
 export const Board: React.FC = () => {
   const { id: boardId } = useParams<{ id: string }>();
@@ -20,6 +37,7 @@ export const Board: React.FC = () => {
   const [isDraggingCard, setIsDraggingCard] = useState(false);
   const [isGlobalTrashHovered, setIsGlobalTrashHovered] = useState(false);
   const [boardNotice, setBoardNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!boardId) return;
@@ -73,14 +91,15 @@ export const Board: React.FC = () => {
         });
       }
 
-      const timer = setTimeout(() => setBoardNotice(null), 3000);
-      return () => clearTimeout(timer);
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      noticeTimer.current = setTimeout(() => setBoardNotice(null), 3000);
     };
 
     socket.on('board_mutated_remote', handleBoardMutation);
 
     return () => {
       socket.off('board_mutated_remote', handleBoardMutation);
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
     };
   }, [socket]);
 
@@ -110,129 +129,168 @@ export const Board: React.FC = () => {
     setIsDraggingCard(false);
     const rawData = e.dataTransfer.getData('text/plain');
     if (!rawData || !board) return;
-    const { cardId, fromListId } = JSON.parse(rawData);
-    dragDeleteCard(board._id, cardId, fromListId);
+
+    try {
+      const { cardId, fromListId } = JSON.parse(rawData);
+      dragDeleteCard(board._id, cardId, fromListId);
+    } catch {
+      // Ignore drops that aren't cards
+    }
   };
 
   // ── STATE SCREENS ──────────────────────────────────────────────
   if (!user) return (
-    <div className="min-h-screen flex flex-col bg-[#f5f4f0] text-[#0d0d14] font-sans antialiased">
-      <Header />
-      <div className="flex-1 flex flex-col items-center justify-center">
-        <div className="bg-white border border-[#d6d3cc] rounded-3xl px-8 py-10 max-w-[22rem] w-full text-center shadow-[0_8px_32px_0_rgba(13,13,20,.14)]">
-          <ShieldAlert size={28} className="text-[#0d0d14] mx-auto mb-4" />
-          <p className="font-['Syne'] text-[0.85rem] font-bold tracking-[.1em] uppercase mb-2">Access Denied</p>
-          <p className="text-[0.78rem] text-[#999] mb-6 leading-relaxed">
-            You must be securely logged in to view workspace boards.
+    <Shell>
+      <div className="flex-1 flex items-center justify-center px-6">
+        <div className={`${glass} rounded-3xl px-8 py-10 max-w-sm w-full text-center`}>
+          <ShieldAlert size={28} className="text-slate-900 mx-auto mb-4" />
+          <h2 className="font-serif text-2xl font-bold text-slate-950 mb-2">Sign in to continue</h2>
+          <p className="text-sm text-slate-600 mb-7 leading-relaxed">
+            You need to be signed in to view this board.
           </p>
-          <button
-            className="bg-[#0d0d14] hover:bg-[#5b4fff] text-white text-[0.82rem] font-semibold px-6 py-2.5 rounded-[10px] transition-colors"
-            onClick={() => navigate('/')}
-          >
-            Return to Dashboard
+          <button className={pillDark} onClick={() => navigate('/login')}>
+            Go to sign in
           </button>
         </div>
       </div>
-    </div>
+    </Shell>
   );
 
   if (isLoading) return (
-    <div className="min-h-screen flex flex-col bg-[#f5f4f0] text-[#0d0d14] font-sans antialiased">
-      <Header />
-      <div className="flex-1 flex flex-col items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-[#aaa]">
-          <RefreshCw size={18} className="animate-spin" />
-          <span className="font-['Syne'] text-[0.7rem] font-bold tracking-[.14em] uppercase">
-            Syncing Board…
-          </span>
-        </div>
+    <Shell>
+      <div
+        role="status"
+        className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-slate-600"
+      >
+        <RefreshCw size={20} className="animate-spin text-slate-900" />
+        Loading your board...
       </div>
-    </div>
+    </Shell>
   );
 
   if (error || !board) return (
-    <div className="min-h-screen flex flex-col bg-[#f5f4f0] text-[#0d0d14] font-sans antialiased">
-      <Header />
-      <div className="flex-1 flex flex-col items-center justify-center">
-        <div className="bg-white border border-[#d6d3cc] rounded-3xl px-8 py-10 max-w-[22rem] w-full text-center shadow-[0_8px_32px_0_rgba(13,13,20,.14)]">
-          <p className="font-['Syne'] text-[0.85rem] font-bold tracking-[.1em] uppercase mb-2 text-red-600">
-            Workspace Fault
+    <Shell>
+      <div className="flex-1 flex items-center justify-center px-6">
+        <div className={`${glass} rounded-3xl px-8 py-10 max-w-sm w-full text-center`}>
+          <h2 className="font-serif text-2xl font-bold text-slate-950 mb-2">
+            Couldn't load this board
+          </h2>
+          <p className="text-sm text-slate-600 mb-7 break-words">
+            {error || 'This board may have been deleted, or you may not have access to it.'}
           </p>
-          <p className="font-mono text-[0.72rem] text-[#aaa] bg-[#eceae4] border border-[#d6d3cc] rounded-[10px] px-3 py-2 mb-6 break-all">
-            {error || 'MISSING_BOARD_OBJECT'}
-          </p>
-          <button
-            className="bg-[#0d0d14] hover:bg-[#5b4fff] text-white text-[0.82rem] font-semibold px-6 py-2.5 rounded-[10px] transition-colors"
-            onClick={() => navigate('/')}
-          >
-            Back to Hub
+          <button className={pillDark} onClick={() => navigate('/dashboard')}>
+            Back to dashboard
           </button>
         </div>
       </div>
-    </div>
+    </Shell>
   );
 
   // ── MAIN VIEW ──────────────────────────────────────────────────
-  return (
-    <div className="min-h-screen flex flex-col bg-[#f5f4f0] text-[#0d0d14] font-sans antialiased">
-      <Header />
+  // Progress: cards in the last column count as done
+  const totalCards = board.lists.reduce((sum, l) => sum + l.cards.length, 0);
+  const doneCards =
+    board.lists.length > 1 ? board.lists[board.lists.length - 1].cards.length : 0;
+  const percentDone = totalCards > 0 ? Math.round((doneCards / totalCards) * 100) : 0;
+  const ringRadius = 16;
+  const ringLength = 2 * Math.PI * ringRadius;
 
+  return (
+    <Shell>
       {/* SUB-HEADER */}
-      <div className="bg-white border-b border-[#d6d3cc] px-10">
-        <div className="max-w-[90rem] mx-auto h-[68px] flex items-center gap-5">
+      <div className="px-4 mt-3">
+        <div className={`${glass} max-w-[90rem] mx-auto rounded-3xl px-4 md:px-6 py-3 flex items-center gap-4`}>
           <button
-            className="flex items-center gap-2 text-[#888] hover:text-[#0d0d14] hover:bg-[#eceae4] text-[0.82rem] font-medium px-3 py-1.5 rounded-[10px] transition-colors shrink-0"
+            className="flex items-center gap-2 text-slate-600 hover:text-slate-950 hover:bg-white/70 text-sm font-medium px-3.5 py-2 rounded-full transition-colors shrink-0"
             onClick={() => navigate('/dashboard')}
           >
             <ArrowLeft size={15} />
             Dashboard
           </button>
-          <div className="w-px h-7 bg-[#d6d3cc] shrink-0" />
+
+          <div className="w-px h-7 bg-slate-900/10 shrink-0" />
+
           <div className="flex-1 min-w-0">
-            <div className="font-['Syne'] text-xl font-bold leading-tight truncate">
+            <h1 className="font-serif text-xl md:text-2xl font-bold leading-tight truncate text-slate-950">
               {board.title}
-            </div>
-            <div className="text-xs text-[#999] mt-0.5">
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">
               Manage tasks and collaborate with your team
-            </div>
+            </p>
           </div>
+
+          {/* PROGRESS RING */}
+          {totalCards > 0 && board.lists.length > 1 && (
+            <div
+              className="hidden md:flex items-center gap-3 shrink-0"
+              title="Cards in the last column count as done"
+            >
+              <svg width="44" height="44" viewBox="0 0 44 44" role="img" aria-label={`${percentDone}% done`}>
+                <circle cx="22" cy="22" r={ringRadius} fill="none" stroke="#cbd5e1" strokeWidth="5" opacity="0.6" />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeDasharray={ringLength}
+                  strokeDashoffset={ringLength * (1 - percentDone / 100)}
+                  transform="rotate(-90 22 22)"
+                  style={{ transition: 'stroke-dashoffset 0.6s ease' }}
+                />
+                <text x="22" y="26" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">
+                  {percentDone}%
+                </text>
+              </svg>
+              <div className="leading-tight">
+                <p className="text-sm font-semibold text-slate-950">
+                  {doneCards} of {totalCards}
+                </p>
+                <p className="text-xs text-slate-500">cards done</p>
+              </div>
+            </div>
+          )}
+
           <button
-            className={`flex items-center gap-2 text-white text-[0.8rem] font-medium px-4 py-2 rounded-[10px] transition-all shrink-0 hover:-translate-y-0.5 ${
-              copied ? 'bg-green-600' : 'bg-[#0d0d14] hover:bg-[#5b4fff]'
+            className={`flex items-center gap-2 text-white text-sm font-semibold px-5 py-2.5 rounded-full transition-colors shrink-0 shadow-lg shadow-slate-900/20 ${
+              copied ? 'bg-emerald-600' : 'bg-slate-900 hover:bg-slate-950'
             }`}
             onClick={handleCopyInvite}
           >
             {copied ? <Check size={14} /> : <Share2 size={14} />}
-            {copied ? 'Link copied!' : 'Share Board'}
+            {copied ? 'Link copied' : 'Share board'}
           </button>
         </div>
       </div>
 
       {/* ACTION ERROR BANNER (non-blocking, transient) */}
       {actionError && (
-        <div className="bg-[#fff1f3] border border-[#ff4f6d] text-[#ff4f6d] text-[0.8rem] font-medium text-center px-10 py-2.5">
+        <div
+          role="alert"
+          className="mx-auto mt-4 max-w-xl rounded-full bg-red-50 border border-red-200 text-red-600 text-sm font-medium text-center px-6 py-2.5"
+        >
           {actionError}
         </div>
       )}
 
       {boardNotice && (
-        <div className="fixed right-4 top-4 z-50 max-w-sm rounded-2xl border border-white/10 bg-[#0d0d14]/95 px-4 py-3 text-sm font-medium text-white shadow-[0_18px_45px_rgba(13,13,20,0.28)] backdrop-blur-sm">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-full bg-[#5b4fff]/20 p-1.5 text-[#b7bcff]">
+        <div
+          role="status"
+          className={`${glass} fixed right-4 top-24 z-50 max-w-sm rounded-2xl px-4 py-3`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="rounded-full bg-blue-100 p-2 text-blue-600">
               <Bell size={14} />
             </div>
-            <div>
-              <div className="text-[0.72rem] font-bold uppercase tracking-[0.14em] text-[#b7bcff]">
-                Board Update
-              </div>
-              <div className="mt-1 text-[0.8rem] text-white/90">{boardNotice}</div>
-            </div>
+            <div className="text-sm font-medium text-slate-900">{boardNotice}</div>
           </div>
         </div>
       )}
 
       {/* KANBAN RUNWAY */}
-      <div className="flex-1 overflow-x-auto px-10 pt-8 pb-12 scrollbar-thin">
+      <div className="flex-1 overflow-x-auto pr-4 pl-[max(1rem,calc((100%-90rem)/2+1rem))] pt-8 pb-12 scrollbar-thin">
         <div className="flex gap-5 items-start min-w-max">
           {board.lists.map((list) => (
             <Column
@@ -244,43 +302,43 @@ export const Board: React.FC = () => {
           ))}
 
           {/* NEW LIST */}
-          <div className="w-[272px] shrink-0">
+          <div className="w-72 shrink-0">
             {isCreatingList ? (
               <form
                 onSubmit={handleCreateList}
-                className="bg-white border border-[#d6d3cc] rounded-2xl p-4 flex flex-col gap-2 shadow-[0_2px_12px_0_rgba(13,13,20,.08)]"
+                className={`${glass} rounded-3xl p-4 flex flex-col gap-3`}
               >
                 <input
                   autoFocus
                   type="text"
                   value={newListTitle}
                   onChange={(e) => setNewListTitle(e.target.value)}
-                  placeholder="Column title…"
-                  className="w-full bg-[#eceae4] border border-[#d6d3cc] text-[#0d0d14] text-[0.82rem] px-3 py-2 rounded-[10px] outline-none transition-all placeholder:text-[#bbb] focus:border-[#5b4fff] focus:bg-white focus:shadow-[0_0_0_3px_rgba(91,79,255,.12)]"
+                  placeholder="Column title"
+                  className="w-full bg-white/80 border border-slate-200 text-slate-900 text-sm px-4 py-2.5 rounded-xl outline-none transition-all placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
                 />
-                <div className="flex gap-2 justify-end border-t border-[#eceae4] pt-2 mt-1">
+                <div className="flex gap-2 justify-end">
                   <button
                     type="button"
-                    className="text-[#999] hover:text-[#0d0d14] hover:bg-[#eceae4] text-[0.78rem] font-medium px-2.5 py-1.5 rounded-[10px] transition-colors"
+                    className="text-slate-600 hover:text-slate-950 text-sm font-semibold px-3.5 py-2 rounded-full transition-colors"
                     onClick={() => setIsCreatingList(false)}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="bg-[#0d0d14] hover:bg-[#5b4fff] text-white text-[0.78rem] font-semibold px-3.5 py-1.5 rounded-[10px] transition-colors"
+                    className="bg-slate-900 hover:bg-slate-950 text-white text-sm font-semibold px-4 py-2 rounded-full transition-colors"
                   >
-                    Add Column
+                    Add column
                   </button>
                 </div>
               </form>
             ) : (
               <button
-                className="w-full h-36 rounded-2xl border-2 border-dashed border-[#d6d3cc] flex flex-col items-center justify-center gap-2.5 text-[#aaa] hover:border-[#5b4fff] hover:bg-[#5b4fff]/5 hover:text-[#5b4fff] transition-colors"
+                className="w-full h-36 rounded-3xl border-2 border-dashed border-slate-400/60 bg-white/30 backdrop-blur flex flex-col items-center justify-center gap-2.5 text-slate-600 hover:border-blue-500 hover:bg-white/60 hover:text-blue-600 transition-colors"
                 onClick={() => setIsCreatingList(true)}
               >
                 <Plus size={22} />
-                <span className="text-[0.82rem] font-medium">New Column</span>
+                <span className="text-sm font-medium">New column</span>
               </button>
             )}
           </div>
@@ -289,30 +347,31 @@ export const Board: React.FC = () => {
         {/* FLOATING TRASH DROP ZONE */}
         {isDraggingCard && (
           <div
-            className={`fixed bottom-8 right-8 z-50 flex flex-col items-center justify-center gap-1.5 w-20 h-20 rounded-2xl border-2 border-dashed shadow-[0_8px_32px_0_rgba(13,13,20,.14)] transition-all select-none ${
+            className={`fixed bottom-8 right-8 z-50 flex flex-col items-center justify-center gap-1.5 w-24 h-24 rounded-3xl border-2 border-dashed backdrop-blur-xl shadow-xl shadow-blue-900/10 transition-all select-none ${
               isGlobalTrashHovered
-                ? 'bg-[#fff1f3] border-[#ff4f6d] scale-110'
-                : 'bg-white border-[#d6d3cc]'
+                ? 'bg-red-50 border-red-400 scale-110'
+                : 'bg-white/70 border-slate-400/60'
             }`}
             onDragOver={handleGlobalTrashDragOver}
             onDragLeave={handleGlobalTrashDragLeave}
             onDrop={handleGlobalTrashDrop}
           >
             <Trash2
-              size={20}
-              color={isGlobalTrashHovered ? '#ff4f6d' : '#bbb'}
-              className="transition-colors"
+              size={22}
+              className={`transition-colors ${
+                isGlobalTrashHovered ? 'text-red-500' : 'text-slate-500'
+              }`}
             />
             <span
-              className={`font-['Syne'] text-[0.55rem] font-bold tracking-[.08em] uppercase transition-colors ${
-                isGlobalTrashHovered ? 'text-[#ff4f6d]' : 'text-[#bbb]'
+              className={`text-xs font-semibold transition-colors ${
+                isGlobalTrashHovered ? 'text-red-500' : 'text-slate-500'
               }`}
             >
-              {isGlobalTrashHovered ? 'RELEASE' : 'TRASH'}
+              {isGlobalTrashHovered ? 'Release to delete' : 'Delete'}
             </span>
           </div>
         )}
       </div>
-    </div>
+    </Shell>
   );
 };

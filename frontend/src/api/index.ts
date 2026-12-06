@@ -372,3 +372,20 @@ export const moveCard = async (
 
   return parseResponse(res);
 };
+export const updateCard = async (
+  _token: string | null,
+  boardId: string,
+  listId: string,
+  cardId: string,
+  updates: Record<string, unknown>
+) => {
+  const res = await authenticatedFetch(
+    `${BASE}/api/boards/${boardId}/cards/${cardId}`,
+    requestOptions('PATCH', {
+      listId,
+      ...updates
+    })
+  );
+
+  return parseResponse(res);
+};

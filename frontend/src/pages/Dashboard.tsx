@@ -3,14 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { useBoardStore } from '../store/useBoardStore';
 import * as api from '../api/index';
 import { CreateBoardModal } from '../components/CreateBoardModal';
+import { JoinBoardModal } from '../components/JoinBoardModal'
 import { Header } from '../components/Header';
+import { AuthBackground } from '../components/AuthBackground';
 
 import {
   FolderGit2,
   Calendar,
   ChevronRight,
   RefreshCw,
-  Layers
+  User
 } from 'lucide-react';
 
 interface BoardSummary {
@@ -18,6 +20,19 @@ interface BoardSummary {
   title: string;
   createdAt: string;
 }
+
+const glass =
+  'bg-white/60 backdrop-blur-xl border border-white/80 shadow-xl shadow-blue-900/10';
+
+const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="relative min-h-screen bg-slate-50 flex flex-col font-sans antialiased text-slate-900">
+    <AuthBackground fixed />
+    <div className="relative z-10 flex flex-col flex-1">
+      <Header />
+      {children}
+    </div>
+  </div>
+);
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -65,9 +80,7 @@ export const Dashboard: React.FC = () => {
         console.error('Error loading dashboard boards:', err);
 
         if (!cancelled) {
-          setError(
-            'Failed to load your boards. Please try again.'
-          );
+          setError('Failed to load your boards. Please try again.');
         }
       } finally {
         if (!cancelled) {
@@ -99,9 +112,7 @@ export const Dashboard: React.FC = () => {
     } catch (err) {
       console.error('Logout failed:', err);
 
-      setLogoutError(
-        'Unable to logout. Please try again.'
-      );
+      setLogoutError('Unable to log out. Please try again.');
     } finally {
       setLoggingOut(false);
     }
@@ -111,18 +122,15 @@ export const Dashboard: React.FC = () => {
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen bg-white flex flex-col font-sans antialiased text-slate-900">
-        <Header />
-
-        <div className="p-12 text-center text-xs font-mono font-bold tracking-widest uppercase flex-1 flex flex-col items-center justify-center gap-3">
-          <RefreshCw
-            size={16}
-            className="animate-spin text-slate-900"
-          />
-
-          SYSTEM_SYNC_ACTIVE
+      <Shell>
+        <div
+          role="status"
+          className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-slate-600"
+        >
+          <RefreshCw size={20} className="animate-spin text-slate-900" />
+          Loading your workspaces...
         </div>
-      </div>
+      </Shell>
     );
   }
 
@@ -130,253 +138,149 @@ export const Dashboard: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-white flex flex-col font-sans antialiased text-slate-900">
-        <Header />
+      <Shell>
+        <div className="flex-1 flex items-center justify-center px-6">
+          <div className={`${glass} rounded-3xl p-10 text-center max-w-md w-full`}>
+            <h2 className="font-serif text-2xl font-bold text-slate-950">
+              Couldn't load your boards
+            </h2>
+            <p className="text-slate-600 mt-2">{error}</p>
 
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
-          <p className="text-slate-500">
-            {error}
-          </p>
+            {logoutError && (
+              <p role="alert" className="text-sm text-red-600 mt-3">
+                {logoutError}
+              </p>
+            )}
 
-          {logoutError && (
-            <p role="alert" className="text-sm text-red-600">
-              {logoutError}
-            </p>
-          )}
+            <div className="flex justify-center gap-3 mt-7">
+              <button
+                onClick={() => setRetryCount(count => count + 1)}
+                disabled={loggingOut}
+                className="px-5 py-2.5 text-sm font-semibold bg-slate-900 hover:bg-slate-950 text-white rounded-full transition disabled:opacity-50"
+              >
+                Try again
+              </button>
 
-          <div className="flex gap-3">
-            <button
-              onClick={() => setRetryCount(count => count + 1)}
-              disabled={loggingOut}
-              className="px-4 py-2 border border-slate-300 rounded-xl hover:bg-slate-100 transition disabled:opacity-50"
-            >
-              Retry
-            </button>
-
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="px-4 py-2 border border-slate-300 rounded-xl hover:bg-slate-100 transition disabled:opacity-50"
-            >
-              {loggingOut ? 'Logging out...' : 'Logout'}
-            </button>
+              <button
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="px-5 py-2.5 text-sm font-semibold border border-slate-900/20 bg-white/60 hover:bg-white/90 rounded-full transition disabled:opacity-50"
+              >
+                {loggingOut ? 'Logging out...' : 'Log out'}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </Shell>
     );
   }
 
   // ─── DASHBOARD ─────────────────────────────────────
 
+  const latestBoard = boards.reduce<BoardSummary | null>(
+    (latest, b) =>
+      !latest || new Date(b.createdAt) > new Date(latest.createdAt) ? b : latest,
+    null
+  );
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      <Header />
+    <Shell>
+      <main className="max-w-6xl w-full mx-auto px-6 py-12">
 
-      <main className="max-w-7xl mx-auto px-6 py-10">
+        {/* HEADING */}
 
-        {/* HERO */}
-
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-10">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-10">
           <div>
-            <p className="text-sm font-medium text-blue-600">
-              Dashboard
-            </p>
-
-            <h1 className="text-4xl font-bold text-slate-900 mt-2">
-              Current Workspaces
+            <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-slate-950">
+              Your workspaces
             </h1>
 
-            <p className="text-slate-500 mt-3 max-w-xl">
-              Collab with your team on architectural projects,
-              manage boards, and track progress seamlessly.
+            <p className="text-slate-600 mt-3 max-w-xl">
+              Open a board to work with your team, or create a new one.
             </p>
           </div>
 
-          <div className="flex gap-3">
-            <CreateBoardModal
-              onSuccess={(newId) =>
-                navigate(`/board/${newId}`)
-              }
-            />
+          <div className="flex items-center gap-3">
+            <CreateBoardModal onSuccess={(newId) => navigate(`/board/${newId}`)} />
 
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="px-4 py-2 border border-slate-300 rounded-xl hover:bg-slate-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loggingOut ? 'Logging out...' : 'Logout'}
-            </button>
+            <JoinBoardModal />
           </div>
         </div>
 
-        {/* LOGOUT ERROR */}
-
-        {logoutError && (
-          <div
-            role="alert"
-            className="mb-6 p-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl"
-          >
-            {logoutError}
-          </div>
-        )}
-
         {/* STATS */}
 
-        <div className="grid md:grid-cols-3 gap-5 mb-10">
-
-          <div className="bg-white rounded-2xl p-6 border border-slate-200">
-            <div className="flex justify-between">
-              <FolderGit2 className="text-blue-500" />
-
-              <span className="text-xs text-slate-400">
-                Total
-              </span>
-            </div>
-
-            <h2 className="text-3xl font-bold mt-4">
-              {boards.length}
-            </h2>
-
-            <p className="text-slate-500 mt-1">
-              Boards Created
+        <div className="grid md:grid-cols-3 gap-5 mb-12">
+          <div className={`${glass} rounded-3xl p-6`}>
+            <FolderGit2 className="text-blue-600" size={22} />
+            <p className="text-3xl font-bold mt-4 text-slate-950">{boards.length}</p>
+            <p className="text-sm text-slate-600 mt-1">
+              {boards.length === 1 ? 'Board' : 'Boards'}
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-slate-200">
-            <div className="flex justify-between">
-              <Layers className="text-purple-500" />
-
-              <span className="text-xs text-slate-400">
-                Active
-              </span>
-            </div>
-
-            <h2 className="text-3xl font-bold mt-4">
-              {boards.length}
-            </h2>
-
-            <p className="text-slate-500 mt-1">
-              Projects
+          <div className={`${glass} rounded-3xl p-6`}>
+            <Calendar className="text-indigo-600" size={22} />
+            <p className="text-xl font-bold mt-5 text-slate-950 truncate">
+              {latestBoard
+                ? new Date(latestBoard.createdAt).toLocaleDateString()
+                : 'None yet'}
             </p>
+            <p className="text-sm text-slate-600 mt-1">Last board created</p>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 border border-slate-200">
-            <div className="flex justify-between">
-              <Calendar className="text-green-500" />
-
-              <span className="text-xs text-slate-400">
-                User
-              </span>
-            </div>
-
-            <h2 className="text-xl font-bold mt-4 truncate">
-              {user.name}
-            </h2>
-
-            <p className="text-slate-500 mt-1">
-              Workspace Owner
-            </p>
+          <div className={`${glass} rounded-3xl p-6`}>
+            <User className="text-sky-600" size={22} />
+            <p className="text-xl font-bold mt-5 text-slate-950 truncate">{user.name}</p>
+            <p className="text-sm text-slate-600 mt-1">Signed in</p>
           </div>
-
         </div>
 
         {/* BOARDS */}
 
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Your Boards
-          </h2>
-
-          <p className="text-slate-500 mt-1">
-            Open an existing board or create a new one.
-          </p>
-        </div>
+        <h2 className="font-serif text-2xl font-bold text-slate-950 mb-5">Boards</h2>
 
         {boards.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-16 text-center">
+          <div className={`${glass} rounded-3xl p-14 text-center`}>
+            <FolderGit2 size={44} className="mx-auto text-slate-400" />
 
-            <FolderGit2
-              size={50}
-              className="mx-auto text-slate-300"
-            />
-
-            <h3 className="text-xl font-semibold mt-5">
+            <h3 className="font-serif text-2xl font-bold mt-5 text-slate-950">
               No boards yet
             </h3>
 
-            <p className="text-slate-500 mt-2">
+            <p className="text-slate-600 mt-2">
               Create your first board and start collaborating.
             </p>
 
-            <div className="mt-6">
-              <CreateBoardModal
-                onSuccess={(newId) =>
-                  navigate(`/board/${newId}`)
-                }
-              />
+            <div className="mt-7 flex justify-center">
+              <CreateBoardModal onSuccess={(newId) => navigate(`/board/${newId}`)} />
             </div>
-
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-
             {boards.map((board) => (
-              <div
+              <button
                 key={board._id}
-                onClick={() =>
-                  navigate(`/board/${board._id}`)
-                }
-                className="
-                  group
-                  bg-white
-                  rounded-2xl
-                  border
-                  border-slate-200
-                  p-6
-                  cursor-pointer
-                  hover:-translate-y-1
-                  hover:shadow-xl
-                  transition-all
-                "
+                onClick={() => navigate(`/board/${board._id}`)}
+                className={`${glass} group text-left rounded-3xl p-6 cursor-pointer hover:-translate-y-1 hover:bg-white/80 transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30`}
               >
                 <div className="flex justify-between items-start">
-                  <FolderGit2
-                    className="
-                      text-slate-300
-                      group-hover:text-blue-500
-                      transition
-                    "
-                  />
-
-                  <ChevronRight
-                    className="
-                      text-slate-300
-                      group-hover:text-slate-900
-                      transition
-                    "
-                  />
+                  <FolderGit2 className="text-slate-400 group-hover:text-blue-600 transition" />
+                  <ChevronRight className="text-slate-400 group-hover:text-slate-900 transition" />
                 </div>
 
-                <h3 className="font-semibold text-lg mt-5 text-slate-900 truncate">
+                <h3 className="font-semibold text-lg mt-5 text-slate-950 truncate">
                   {board.title}
                 </h3>
 
-                <div className="mt-5 pt-4 border-t border-slate-100">
-                  <div className="flex items-center gap-2 text-sm text-slate-500">
-                    <Calendar size={14} />
-
-                    {new Date(
-                      board.createdAt
-                    ).toLocaleDateString()}
-                  </div>
+                <div className="mt-5 pt-4 border-t border-slate-900/10 flex items-center gap-2 text-sm text-slate-600">
+                  <Calendar size={14} />
+                  {new Date(board.createdAt).toLocaleDateString()}
                 </div>
-              </div>
+              </button>
             ))}
-
           </div>
         )}
-
       </main>
-    </div>
+    </Shell>
   );
 };
