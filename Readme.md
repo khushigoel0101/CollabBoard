@@ -26,33 +26,61 @@ CollabBoard is a full-stack application that combines a TypeScript React fronten
 - Input validation and protected API routes
 
 ## Architecture
+## 🏗️ System Architecture
 
 ```mermaid
-flowchart LR
-    subgraph Client["Browser"]
-        UI["React + Vite UI<br/>Tailwind CSS"]
-        Store["Zustand store"]
-        SC["Socket.io client"]
-        UI <--> Store
-        Store <--> SC
+flowchart TD
+    U1["👤 User A"]
+    U2["👤 User B"]
+
+    subgraph FE["Frontend — Vercel"]
+        UI["React + TypeScript + Vite"]
+        STATE["Zustand State Management"]
+        API["REST API Client"]
+        SC["Socket.IO Client"]
+
+        UI <--> STATE
+        STATE <--> API
+        STATE <--> SC
     end
 
-    subgraph Server["Express backend (Node.js + TypeScript)"]
-        MW["Auth middleware<br/>JWT verification"]
-        Routes["Routes + controllers<br/>auth / boards / lists / cards"]
-        SIO["Socket.io server<br/>room per board"]
-        Prisma["Prisma ORM"]
-        MW --> Routes
-        Routes --> Prisma
-        Routes -- "emit board_mutated_remote" --> SIO
+    subgraph BE["Backend — Render"]
+        SERVER["Node.js + Express"]
+        AUTH["JWT Authentication Middleware"]
+        SESSION["Access & Refresh Token Management"]
+        CTRL["Board, List & Card Controllers"]
+        SOCKET["Socket.IO Server"]
+        ROOMS["Board Rooms & Event Broadcasting"]
+        ORM["Prisma ORM"]
+
+        SERVER --> AUTH
+        SERVER --> SESSION
+        AUTH --> CTRL
+        CTRL --> ORM
+        SESSION --> ORM
+        CTRL --> SOCKET
+        SOCKET --> ROOMS
     end
 
-    DB[("PostgreSQL<br/>users, boards, lists,<br/>cards, members, refresh tokens")]
+    subgraph DB["Database — Neon"]
+        PG[("PostgreSQL")]
+        DATA["Users · Boards · Lists · Cards
+        Memberships · Refresh Tokens"]
+        PG --- DATA
+    end
 
-    UI -- "REST API (HTTPS + cookies)" --> MW
-    SC <-- "WebSocket" --> SIO
-    Prisma --> DB
+    U1 <--> UI
+    U2 <--> UI
+
+    API <-->|HTTPS / REST API| SERVER
+    SC <-->|Real-time Events| SOCKET
+    ORM <-->|Database Queries| PG
+
+    style FE fill:#eff6ff,stroke:#2563eb,color:#1e3a8a
+    style BE fill:#ecfdf5,stroke:#059669,color:#064e3b
+    style DB fill:#fffbeb,stroke:#d97706,color:#78350f
 ```
+
 
 **How a card move flows:**
 
