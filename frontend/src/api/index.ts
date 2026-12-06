@@ -264,7 +264,7 @@ export const fetchBoardById = async (
 };
 
 export const joinBoard = async (
-  _token: string | null,
+  _token: string | null | undefined,
   boardId: string
 ) => {
   const res = await authenticatedFetch(
