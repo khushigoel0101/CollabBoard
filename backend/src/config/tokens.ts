@@ -7,11 +7,15 @@ import { getJwtSecret } from './jwt.js';
 const ACCESS_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 const baseCookie = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
+  secure: isProduction,
+  sameSite: isProduction ? ('none' as const) : ('lax' as const),
 };
+
+
 
 // Access token cookie: sent on every request
 export const ACCESS_COOKIE_OPTIONS = {
@@ -24,13 +28,13 @@ export const ACCESS_COOKIE_OPTIONS = {
 export const REFRESH_COOKIE_OPTIONS = {
   ...baseCookie,
   maxAge: REFRESH_TTL_MS,
-  path: '/api/auth',
+  path: '/api/boards/auth',
 };
 
 // clearCookie needs the same path as the cookie it removes
 export const clearAuthCookies = (res: Response): void => {
   res.clearCookie('auth_token', { ...baseCookie, path: '/' });
-  res.clearCookie('refresh_token', { ...baseCookie, path: '/api/auth' });
+  res.clearCookie('refresh_token', { ...baseCookie, path: '/api/boards/auth' });
 };
 
 // Only the hash is stored in the database, never the raw token
