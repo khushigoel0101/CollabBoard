@@ -43,7 +43,7 @@ model Board {
   members BoardMember[]
   lists   List[]
 
-  @@index([ownerId])
+  @@index([ownerId, createdAt(sort: Desc)])
 }
 
 model BoardMember {

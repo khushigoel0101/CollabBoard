@@ -11,6 +11,8 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
+// POST /api/auth/register
+
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password } = req.body;
@@ -47,6 +49,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     res.status(500).json({ error: 'Registration failed' });
   }
 };
+
+// POST /api/auth/login
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -125,6 +129,7 @@ export const refresh = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+//logout route: clears the refresh token cookie and deletes the refresh token from the database
 export const logout = async (req: Request, res: Response): Promise<void> => {
   try {
     const rawToken = req.cookies?.refresh_token;
