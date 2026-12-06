@@ -1,26 +1,27 @@
-
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import type { Response } from 'express';
+import type { Response, CookieOptions } from 'express';
 import { prisma } from './db.js';
 import { getJwtSecret } from './jwt.js';
+
+const isProduction = process.env.NODE_ENV === 'production';
 
 const ACCESS_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const REFRESH_COOKIE_PATH = '/api/boards/auth';
 
-const baseCookie = {
+// ─── BASE COOKIE CONFIGURATION ───────────────────────
+
+const baseCookie: CookieOptions = {
   httpOnly: true,
   secure: isProduction,
-  sameSite: isProduction ? ('none' as const) : ('lax' as const)
+  sameSite: isProduction ? 'none' : 'lax'
 };
 
 // ─── ACCESS TOKEN COOKIE ──────────────────────────────
 
-export const ACCESS_COOKIE_OPTIONS = {
+export const ACCESS_COOKIE_OPTIONS: CookieOptions = {
   ...baseCookie,
   maxAge: ACCESS_TTL_MS,
   path: '/'
@@ -28,7 +29,7 @@ export const ACCESS_COOKIE_OPTIONS = {
 
 // ─── REFRESH TOKEN COOKIE ─────────────────────────────
 
-export const REFRESH_COOKIE_OPTIONS = {
+export const REFRESH_COOKIE_OPTIONS: CookieOptions = {
   ...baseCookie,
   maxAge: REFRESH_TTL_MS,
   path: REFRESH_COOKIE_PATH
@@ -45,6 +46,12 @@ export const clearAuthCookies = (res: Response): void => {
   res.clearCookie('refresh_token', {
     ...baseCookie,
     path: REFRESH_COOKIE_PATH
+  });
+
+  // Remove legacy refresh cookie from previous configuration.
+  res.clearCookie('refresh_token', {
+    ...baseCookie,
+    path: '/api/auth'
   });
 };
 
